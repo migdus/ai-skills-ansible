@@ -58,7 +58,7 @@ const plugins = readdirSync('.', { withFileTypes: true })
       description,
       version,
       author: owner,
-      repository: 'https://github.com/leogallego/claude-ansible-skills',
+      repository: 'https://github.com/migdus/ai-skills-ansible',
       license: 'GPL-3.0-or-later',
       tags: ['ansible']
     }

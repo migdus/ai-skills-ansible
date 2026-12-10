@@ -119,7 +119,7 @@ The root `.claude-plugin/marketplace.json` indexes all plugins for Claude Code m
 Register the marketplace and install skills as plugins:
 
 ```
-/plugin marketplace add https://github.com/leogallego/ai-skills-ansible
+/plugin marketplace add https://github.com/migdus/ai-skills-ansible
 /plugin install ansible-good-practices
 /plugin install ansible-new-role
 /plugin install ansible-new-collection
@@ -137,7 +137,7 @@ Alternatively, clone and symlink individual skill directories. Each skill lives 
 **Project-level** (single project):
 
 ```bash
-git clone https://github.com/leogallego/ai-skills-ansible.git
+git clone https://github.com/migdus/ai-skills-ansible.git
 cd ~/my-ansible-project
 mkdir -p .claude/skills
 ln -s ~/ai-skills-ansible/ansible-good-practices/skills/ansible-good-practices .claude/skills/ansible-good-practices
