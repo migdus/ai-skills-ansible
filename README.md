@@ -55,7 +55,7 @@ Answer Ansible questions and review code against official Ansible ecosystem docu
 - Covers 6 doc sources: ansible-core, ansible-lint, ansible-navigator, ansible-builder, ansible-creator, molecule
 - Q&A mode — search docs, answer grounded in official documentation with URL citations
 - Code review mode — identify directives/modules in code, review against official docs
-- Requires the [`ansible-know` MCP server](https://github.com/leogallego/ansible-know-mcp) (v0.7.0+) — install with `uvx ansible-know-mcp`
+- Requires the [`ansible-know` MCP server](https://github.com/leogallego/ansible-know-mcp) (v0.7.0+) — install with `uvx --exclude-newer 2026-11-05T00:00:00Z ansible-know-mcp==0.11.0`
 - Complements ansible-good-practices (official docs vs CoP rules)
 
 ### ansible-new-molecule
@@ -106,7 +106,7 @@ ansible-<name>/
 ```
 
 - Root `plugin.json` is the Agent Plugins manifest (`$schema`, `name`, version, description, license, keywords).
-- `mcp.json` declares ansible-know, pinned to an exact version (`uvx ansible-know-mcp==<version>`, not a bare package name, to avoid dependency confusion) for clients that implement the Agent Plugins open spec. `.mcp.json` declares the same pinned server in Claude Code's own format — Claude Code does not read the non-dotted `mcp.json` at a plugin's root, only `.mcp.json`; both ship side by side so each client finds its own. Omitted on `ansible-zen` and `ansible-pytest-migrate`.
+- `mcp.json` declares ansible-know, pinned to an exact version (`uvx --exclude-newer <date> ansible-know-mcp==<version>`, not a bare package name, to avoid dependency confusion) for clients that implement the Agent Plugins open spec. `.mcp.json` declares the same pinned server in Claude Code's own format — Claude Code does not read the non-dotted `mcp.json` at a plugin's root, only `.mcp.json`; both ship side by side so each client finds its own. Omitted on `ansible-zen` and `ansible-pytest-migrate`.
 - `.claude-plugin/` stays for Claude Code marketplace install and does not replace root `plugin.json`.
 - `skills/` is flat: one level of `<skill-name>/SKILL.md` children, as Agent Plugins discovery requires.
 
@@ -177,7 +177,9 @@ Once installed, invoke skills in Claude Code with their slash command:
 
 ## Dependencies
 
-- **ansible-know MCP server** — required by ansible-docs, optionally used by ansible-new-molecule and scaffold skills for module doc lookup (install with `uvx ansible-know-mcp` or `claude mcp add ansible-know -- uvx ansible-know-mcp`)
+`--exclude-newer 2026-11-05T00:00:00Z` freezes the server's dependencies at that date; move the date forward when you bump the pinned version.
+
+- **ansible-know MCP server** — required by ansible-docs, optionally used by ansible-new-molecule and scaffold skills for module doc lookup (install with `uvx --exclude-newer 2026-11-05T00:00:00Z ansible-know-mcp==0.11.0` or `claude mcp add ansible-know -- uvx --exclude-newer 2026-11-05T00:00:00Z ansible-know-mcp==0.11.0`)
 - **ansible-creator** — used by scaffold skills to generate base skeletons (optional — skills fall back to manual creation)
 - **ansible-lint** — used by the review skill for cross-referencing (optional)
 - **molecule** — used by ansible-new-molecule for testing scaffolding (optional — skill falls back to manual creation)

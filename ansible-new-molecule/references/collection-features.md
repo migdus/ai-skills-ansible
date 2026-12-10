@@ -44,9 +44,6 @@ For collections with `extensions/molecule/`, generate a shared `config.yml`:
 ```yaml
 ---
 ansible:
-  cfg:
-    defaults:
-      host_key_checking: false
   env:
     ANSIBLE_FORCE_COLOR: "true"
 ```

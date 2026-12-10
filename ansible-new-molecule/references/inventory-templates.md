@@ -12,7 +12,7 @@ tmpfs) in the inventory — those belong in create.yml.
 ---
 all:
   hosts:
-    instance:
+    molecule-<ROLE_NAME>-instance:
       ansible_connection: community.docker.docker
 ```
 
@@ -23,7 +23,7 @@ all:
 ---
 all:
   hosts:
-    instance:
+    molecule-<ROLE_NAME>-instance:
       ansible_connection: containers.podman.podman
 ```
 
@@ -38,11 +38,11 @@ all:
   children:
     el:
       hosts:
-        el9-instance:
+        molecule-<ROLE_NAME>-el9:
           ansible_connection: containers.podman.podman
     debian:
       hosts:
-        debian12-instance:
+        molecule-<ROLE_NAME>-debian12:
           ansible_connection: containers.podman.podman
 ```
 

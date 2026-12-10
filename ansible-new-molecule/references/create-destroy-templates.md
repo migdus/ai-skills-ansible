@@ -21,9 +21,25 @@ list from role introspection (detected image, systemd needs, etc.).
     - always
   vars:
     instances:
-      - name: instance
+      - name: molecule-<ROLE_NAME>-instance
         image: quay.io/fedora/fedora:latest
   tasks:
+    - name: Inspect containers with the same names
+      community.docker.docker_container_info:
+        name: "{{ item.name }}"
+      register: __molecule_existing
+      loop: "{{ instances }}"
+
+    - name: Refuse to touch containers not created by Molecule
+      ansible.builtin.assert:
+        that: >-
+          not item.exists or
+          (item.container.Config.Labels | default({}, true)).get('owner') == 'molecule'
+        fail_msg: "A container with this name exists and is not owned by Molecule"
+      loop: "{{ __molecule_existing.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+
     - name: Create molecule instance(s)
       community.docker.docker_container:
         name: "{{ item.name }}"
@@ -54,13 +70,15 @@ UBI-init has `/sbin/init` as its default entrypoint, but the explicit
 
 ```yaml
     instances:
-      - name: instance
+      - name: molecule-<ROLE_NAME>-instance
         image: registry.access.redhat.com/ubi9/ubi-init
         command: /sbin/init
         tmpfs:
           /run: rw
           /tmp: rw
-        privileged: true  # Docker requires privileged for systemd cgroup access
+        # WARNING: privileged gives the container root-level access to the host.
+        # Add only after the user agrees; prefer Podman, which does not need it.
+        privileged: true
 ```
 
 ## create.yml — Podman
@@ -77,9 +95,26 @@ UBI-init has `/sbin/init` as its default entrypoint, but the explicit
     podman_exec: >-
       {{ lookup('env', 'MOLECULE_PODMAN_EXECUTABLE') | default('podman', true) }}
     instances:
-      - name: instance
+      - name: molecule-<ROLE_NAME>-instance
         image: quay.io/fedora/fedora:latest
   tasks:
+    - name: Inspect containers with the same names
+      containers.podman.podman_container_info:
+        name: "{{ item.name }}"
+        executable: "{{ podman_exec }}"
+      register: __molecule_existing
+      loop: "{{ instances }}"
+
+    - name: Refuse to touch containers not created by Molecule
+      ansible.builtin.assert:
+        that: >-
+          item.containers | length == 0 or
+          (item.containers[0].Config.Labels | default({}, true)).get('owner') == 'molecule'
+        fail_msg: "A container with this name exists and is not owned by Molecule"
+      loop: "{{ __molecule_existing.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+
     - name: Create molecule instance(s)
       containers.podman.podman_container:
         name: "{{ item.name }}"
@@ -111,7 +146,7 @@ instead of a manual `/sbin/init` command:
 
 ```yaml
     instances:
-      - name: instance
+      - name: molecule-<ROLE_NAME>-instance
         image: registry.access.redhat.com/ubi9/ubi-init
         systemd: always
         tmpfs:
@@ -131,16 +166,33 @@ instead of a manual `/sbin/init` command:
     - always
   vars:
     instances:
-      - name: instance
+      - name: molecule-<ROLE_NAME>-instance
   tasks:
+    - name: Inspect containers with the same names
+      community.docker.docker_container_info:
+        name: "{{ item.name }}"
+      register: __molecule_existing
+      loop: "{{ instances }}"
+
+    - name: Refuse to touch containers not created by Molecule
+      ansible.builtin.assert:
+        that: >-
+          not item.exists or
+          (item.container.Config.Labels | default({}, true)).get('owner') == 'molecule'
+        fail_msg: "A container with this name exists and is not owned by Molecule"
+      loop: "{{ __molecule_existing.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+
     - name: Destroy molecule instance(s)
       community.docker.docker_container:
-        name: "{{ item.name }}"
+        name: "{{ item.item.name }}"
         state: absent
         force_kill: true
-      loop: "{{ instances }}"
+      loop: "{{ __molecule_existing.results }}"
       loop_control:
-        label: "{{ item.name }}"
+        label: "{{ item.item.name }}"
+      when: item.exists
 ```
 
 ## destroy.yml — Podman
@@ -157,19 +209,42 @@ instead of a manual `/sbin/init` command:
     podman_exec: >-
       {{ lookup('env', 'MOLECULE_PODMAN_EXECUTABLE') | default('podman', true) }}
     instances:
-      - name: instance
+      - name: molecule-<ROLE_NAME>-instance
   tasks:
-    - name: Destroy molecule instance(s)
-      ansible.builtin.shell: >-
-        {{ podman_exec }} container exists {{ item.name }} &&
-        {{ podman_exec }} rm -f {{ item.name }} || true
+    - name: Inspect containers with the same names
+      containers.podman.podman_container_info:
+        name: "{{ item.name }}"
+        executable: "{{ podman_exec }}"
+      register: __molecule_existing
       loop: "{{ instances }}"
+
+    - name: Refuse to touch containers not created by Molecule
+      ansible.builtin.assert:
+        that: >-
+          item.containers | length == 0 or
+          (item.containers[0].Config.Labels | default({}, true)).get('owner') == 'molecule'
+        fail_msg: "A container with this name exists and is not owned by Molecule"
+      loop: "{{ __molecule_existing.results }}"
       loop_control:
-        label: "{{ item.name }}"
-      changed_when: true
+        label: "{{ item.item.name }}"
+
+    - name: Destroy molecule instance(s)
+      containers.podman.podman_container:
+        name: "{{ item.item.name }}"
+        executable: "{{ podman_exec }}"
+        state: absent
+      loop: "{{ __molecule_existing.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+      when: item.containers | length > 0
 ```
 
 ## Important notes
+
+Replace `<ROLE_NAME>` with the role or collection name. Never use generic
+container names such as `instance`: they can collide with containers the user
+already runs. Keep the `owner: molecule` check in both playbooks, so that
+containers Molecule did not create are never replaced or removed.
 
 The `instances` list in create.yml and destroy.yml must have matching `name`
 values. The skill generates both files together, so they are always in sync.

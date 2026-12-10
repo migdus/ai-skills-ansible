@@ -14,9 +14,10 @@ description: >-
 license: GPL-3.0-or-later
 argument-hint: "[path]"
 user-invocable: true
+disable-model-invocation: true
 metadata:
   author: leogallego
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Migrate off the pytest-ansible plugin

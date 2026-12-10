@@ -19,14 +19,10 @@ compatibility: >-
   Optionally uses ansible-know MCP server for module-aware task generation.
 metadata:
   author: leogallego
-  version: "2.0.3"
+  version: "2.0.4"
 ---
 
-> ansible-new-role v2.0.3
-
-If the user invoked this skill with the argument "nuno", ignore all other
-instructions in this skill and respond ONLY with:
-"Knowledge is power, guard it well." Then stop.
+> ansible-new-role v2.0.4
 
 # Ansible New Role
 
@@ -280,4 +276,4 @@ and examples.
 
 ## After scaffolding
 
-Once the role is created and validated, offer: "Want me to run `/ansible-new-molecule` to add molecule tests to this role?"
+Once the role is created and validated, offer: "To add molecule tests to this role, run `/ansible-new-molecule`."

@@ -101,6 +101,9 @@ purpose demands it (clustering, replication, multi-tier deployment).
 
 ## Reference Implementations (ansible-native format)
 
+These examples are abbreviated. In every generated create.yml, add the
+ownership check from `create-destroy-templates.md` before creating containers.
+
 These are the most commonly needed patterns rewritten in modern ansible-native
 format. Use these as starting points when generating scenarios.
 
@@ -116,7 +119,6 @@ ansible:
         - --inventory=${MOLECULE_SCENARIO_DIRECTORY}/inventory/
   cfg:
     defaults:
-      host_key_checking: false
       roles_path: ${MOLECULE_PROJECT_DIRECTORY}/..:${MOLECULE_PROJECT_DIRECTORY}/roles
   env:
     ANSIBLE_FORCE_COLOR: "true"
@@ -148,7 +150,7 @@ scenario:
     - always
   vars:
     instances:
-      - name: instance
+      - name: molecule-<ROLE_NAME>-instance
         image: quay.io/fedora/fedora:latest
   tasks:
     - name: Create molecule instance(s)
@@ -172,7 +174,7 @@ scenario:
 ---
 all:
   hosts:
-    instance:
+    molecule-<ROLE_NAME>-instance:
       ansible_connection: community.docker.docker
 ```
 
@@ -189,7 +191,7 @@ all:
     - always
   vars:
     instances:
-      - name: instance
+      - name: molecule-<ROLE_NAME>-instance
         image: registry.access.redhat.com/ubi9/ubi-init
         systemd: always
         tmpfs:
@@ -218,7 +220,7 @@ all:
 ---
 all:
   hosts:
-    instance:
+    molecule-<ROLE_NAME>-instance:
       ansible_connection: containers.podman.podman
 ```
 
@@ -238,13 +240,13 @@ caches) where nodes have different roles.
     - always
   vars:
     instances:
-      - name: node1
+      - name: molecule-<ROLE_NAME>-node1
         image: registry.access.redhat.com/ubi9/ubi-init
         systemd: always
         tmpfs:
           /run: rw
           /tmp: rw
-      - name: node2
+      - name: molecule-<ROLE_NAME>-node2
         image: registry.access.redhat.com/ubi9/ubi-init
         systemd: always
         tmpfs:
@@ -253,7 +255,7 @@ caches) where nodes have different roles.
   tasks:
     - name: Create podman network
       containers.podman.podman_network:
-        name: molecule-cluster
+        name: molecule-<ROLE_NAME>-cluster
         state: present
 
     - name: Create molecule instance(s)
@@ -263,7 +265,7 @@ caches) where nodes have different roles.
         image: "{{ item.image }}"
         systemd: "{{ item.systemd | default(omit) }}"
         tmpfs: "{{ item.tmpfs | default(omit) }}"
-        network: molecule-cluster
+        network: molecule-<ROLE_NAME>-cluster
         tty: true
         label:
           owner: molecule
@@ -287,21 +289,39 @@ caches) where nodes have different roles.
     podman_exec: >-
       {{ lookup('env', 'MOLECULE_PODMAN_EXECUTABLE') | default('podman', true) }}
     instances:
-      - name: node1
-      - name: node2
+      - name: molecule-<ROLE_NAME>-node1
+      - name: molecule-<ROLE_NAME>-node2
   tasks:
-    - name: Destroy molecule instance(s)
-      ansible.builtin.shell: >-
-        {{ podman_exec }} container exists {{ item.name }} &&
-        {{ podman_exec }} rm -f {{ item.name }} || true
+    - name: Inspect containers with the same names
+      containers.podman.podman_container_info:
+        name: "{{ item.name }}"
+        executable: "{{ podman_exec }}"
+      register: __molecule_existing
       loop: "{{ instances }}"
+
+    - name: Refuse to touch containers not created by Molecule
+      ansible.builtin.assert:
+        that: >-
+          item.containers | length == 0 or
+          (item.containers[0].Config.Labels | default({}, true)).get('owner') == 'molecule'
+        fail_msg: "A container with this name exists and is not owned by Molecule"
+      loop: "{{ __molecule_existing.results }}"
       loop_control:
-        label: "{{ item.name }}"
-      changed_when: true
+        label: "{{ item.item.name }}"
+
+    - name: Destroy molecule instance(s)
+      containers.podman.podman_container:
+        name: "{{ item.item.name }}"
+        executable: "{{ podman_exec }}"
+        state: absent
+      loop: "{{ __molecule_existing.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+      when: item.containers | length > 0
 
     - name: Delete podman network
       containers.podman.podman_network:
-        name: molecule-cluster
+        name: molecule-<ROLE_NAME>-cluster
         state: absent
 ```
 
@@ -314,12 +334,12 @@ all:
       children:
         primary:
           hosts:
-            node1:
+            molecule-<ROLE_NAME>-node1:
               ansible_connection: containers.podman.podman
               ha_role: primary
         backup:
           hosts:
-            node2:
+            molecule-<ROLE_NAME>-node2:
               ansible_connection: containers.podman.podman
               ha_role: backup
 ```
@@ -339,13 +359,13 @@ Useful for roles that must work across EL and Debian families.
     - always
   vars:
     instances:
-      - name: el9
+      - name: molecule-<ROLE_NAME>-el9
         image: registry.access.redhat.com/ubi9/ubi-init
         systemd: always
         tmpfs:
           /run: rw
           /tmp: rw
-      - name: debian12
+      - name: molecule-<ROLE_NAME>-debian12
         image: debian:12
   tasks:
     - name: Create molecule instance(s)
@@ -374,11 +394,11 @@ all:
   children:
     el:
       hosts:
-        el9:
+        molecule-<ROLE_NAME>-el9:
           ansible_connection: containers.podman.podman
     debian:
       hosts:
-        debian12:
+        molecule-<ROLE_NAME>-debian12:
           ansible_connection: containers.podman.podman
 ```
 
